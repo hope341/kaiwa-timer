@@ -343,6 +343,7 @@
       <button class="act" id="resetBtn">リセット</button>
       <button class="act primary" id="finishBtn" disabled>おわり・結果</button>
       <button class="act" id="fullscreenBtn">全画面にする</button>
+      <button class="act" id="recordsBtn">保存した記録</button>
     </div>
   </div>
   <div class="settings-status">
@@ -410,6 +411,10 @@
     <div class="share" id="shareBox"></div>
     <p class="comment" id="resultComment"></p>
     <div class="history" id="historyBox"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+      <input id="recordName" type="text" placeholder="記録の名前（例：○○さんと△△さん）" style="flex:1;min-width:200px;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:16px">
+      <button id="saveRecordBtn" class="primary" style="padding:10px 18px;border-radius:10px">この記録を保存</button>
+    </div>
     <div class="actions">
       <button id="copyBtn">結果をコピー</button>
       <button id="continueBtn">会話にもどる</button>
@@ -419,6 +424,13 @@
   </div>
 </div>
 
+<div class="results" id="records" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>保存した記録</h2>
+    <div id="recordsList"></div>
+    <div class="actions"><button id="recordsCloseBtn">閉じる</button></div>
+  </div>
+</div>
 <p class="sr-only" aria-live="polite" id="announcer"></p>
 
 <script>
@@ -992,6 +1004,37 @@
       document.body.removeChild(ta);
     }
   });
+
+
+  var LS_KEY="kaiwa-timer-records-v1";
+  function loadRecords(){ try{return JSON.parse(localStorage.getItem(LS_KEY)||"[]");}catch(e){return[];} }
+  function saveRecords(r){ localStorage.setItem(LS_KEY,JSON.stringify(r)); }
+  $("saveRecordBtn").addEventListener("click",function(){
+    var name=$("recordName").value.trim()||"名前なし";
+    var rec={id:Date.now(),name:name,at:new Date().toISOString(),limitSec:state.limitSec,
+      players:[0,1].map(function(i){var st=state.stats[i];return{name:playerName(i),totalMs:st.totalMs,turns:st.turns,overCount:st.overCount,overMs:st.overMs,longestMs:st.longestMs};})};
+    var r=loadRecords(); r.unshift(rec); saveRecords(r);
+    $("copiedNote").textContent="保存しました";
+  });
+  function showRecords(){
+    var list=$("recordsList"); list.innerHTML="";
+    var r=loadRecords();
+    if(!r.length){list.innerHTML="<p>まだ保存した記録はありません。</p>";}
+    r.forEach(function(rec){
+      var d=new Date(rec.at);
+      var div=document.createElement("div");
+      div.style.cssText="border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0;text-align:left";
+      var lines=rec.players.map(function(pl){return pl.name+"：合計 "+fmt(pl.totalMs)+"、"+pl.turns+"回、超過 "+pl.overCount+"回";}).join("<br>");
+      div.innerHTML="<strong></strong><br><small>"+d.toLocaleString("ja-JP")+"　1回 "+rec.limitSec+"秒</small><br>"+lines+"<br>";
+      div.querySelector("strong").textContent=rec.name;
+      var del=document.createElement("button"); del.textContent="削除";
+      del.onclick=function(){saveRecords(loadRecords().filter(function(x){return x.id!==rec.id;}));showRecords();};
+      div.appendChild(del); list.appendChild(div);
+    });
+    $("records").classList.add("show");
+  }
+  $("recordsBtn").addEventListener("click",showRecords);
+  $("recordsCloseBtn").addEventListener("click",function(){$("records").classList.remove("show");});
 
   render();
 })();
